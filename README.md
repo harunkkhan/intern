@@ -23,7 +23,6 @@ application tracker, with a second pipeline that alerts you to new postings.
 - **Job alerts** — a poller watches community repos, ATS board APIs, and scraped
   career pages for new internship/co-op postings and sends digests over iMessage
   and Discord.
-- **Behavioral prep** — sections of questions and answers for interview practice.
 
 ## Stack
 
@@ -43,7 +42,7 @@ src/
     page.tsx        # dashboard (auth-gated server component)
     login/          # Google sign-in
     auth/callback/  # OAuth code exchange; stores refresh token
-    api/            # sync, cron, applications, alerts, postings, behavioral
+    api/            # sync, cron, applications, alerts, postings
   db/               # Drizzle client + schema
   lib/              # gmail, gemini, classify, sync, queries, analytics, alerts, …
   components/       # dashboard, table, filters, details drawer, panels, charts
