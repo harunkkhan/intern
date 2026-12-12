@@ -8,7 +8,6 @@ import {
   eq,
   gte,
   ilike,
-  isNotNull,
   isNull,
   or,
   sql,
@@ -57,18 +56,6 @@ export interface WatchedCompanyDTO {
   openCount: number;
 }
 
-/** A source that is itself the subject of a list, e.g. a community repo. */
-export interface ListSourceDTO {
-  id: string;
-  label: string;
-  adapter: string;
-  listKey: string;
-  enabled: boolean;
-  lastPolledAt: string | null;
-  lastError: string | null;
-  listingCount: number;
-}
-
 export interface AlertListingDTO {
   id: string;
   company: string;
@@ -84,6 +71,7 @@ export interface SourceHealthDTO {
   id: string;
   label: string;
   adapter: string;
+  listKey: string | null;
   enabled: boolean;
   lastPolledAt: string | null;
   lastError: string | null;
@@ -93,8 +81,6 @@ export interface SourceHealthDTO {
 export interface AlertsData {
   subscribers: SubscriberDTO[];
   companies: WatchedCompanyDTO[];
-  /** Sources that belong to a named list in their own right (the repo lists). */
-  listSources: ListSourceDTO[];
   sources: SourceHealthDTO[];
 }
 
@@ -111,7 +97,7 @@ export interface PostingsData {
 const RECENT_LIMIT = 40;
 
 export async function getAlertsData(userId: string): Promise<AlertsData> {
-  const [subscriberRows, companyRows, listSourceRows, sourceRows] =
+  const [subscriberRows, companyRows, sourceRows] =
     await Promise.all([
       db
         .select()
@@ -134,36 +120,12 @@ export async function getAlertsData(userId: string): Promise<AlertsData> {
         .where(eq(watchedCompanies.userId, userId))
         .orderBy(watchedCompanies.name),
 
-      // Sources that belong to a list in their own right. Company boards are
-      // excluded by the NOT NULL check — those are grouped via watched_company.
       db
         .select({
           id: jobSources.id,
           label: jobSources.label,
           adapter: jobSources.adapter,
           listKey: jobSources.listKey,
-          enabled: jobSources.enabled,
-          lastPolledAt: jobSources.lastPolledAt,
-          lastError: jobSources.lastError,
-          listingCount: count(jobListings.id),
-        })
-        .from(jobSources)
-        .leftJoin(
-          jobListings,
-          and(
-            eq(jobListings.sourceId, jobSources.id),
-            eq(jobListings.active, true),
-          ),
-        )
-        .where(isNotNull(jobSources.listKey))
-        .groupBy(jobSources.id)
-        .orderBy(jobSources.label),
-
-      db
-        .select({
-          id: jobSources.id,
-          label: jobSources.label,
-          adapter: jobSources.adapter,
           enabled: jobSources.enabled,
           lastPolledAt: jobSources.lastPolledAt,
           lastError: jobSources.lastError,
@@ -228,20 +190,11 @@ export async function getAlertsData(userId: string): Promise<AlertsData> {
       sourceLabel: c.sourceLabel,
       openCount: openCounts.get(c.normalizedName) ?? 0,
     })),
-    listSources: listSourceRows.map((s) => ({
-      id: s.id,
-      label: s.label,
-      adapter: s.adapter,
-      listKey: s.listKey ?? "",
-      enabled: s.enabled,
-      lastPolledAt: s.lastPolledAt ? s.lastPolledAt.toISOString() : null,
-      lastError: s.lastError,
-      listingCount: Number(s.listingCount),
-    })),
     sources: sourceRows.map((s) => ({
       id: s.id,
       label: s.label,
       adapter: s.adapter,
+      listKey: s.listKey,
       enabled: s.enabled,
       lastPolledAt: s.lastPolledAt ? s.lastPolledAt.toISOString() : null,
       lastError: s.lastError,
