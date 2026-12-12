@@ -65,3 +65,20 @@ export async function dropAlreadyDelivered<T extends DeliveryCandidate>(
 
   return candidates.filter((c) => !held.get(c.subscriberId)?.has(c.dedupeKey));
 }
+
+/**
+ * A listing is news when it was just inserted, or when its source moved its
+ * posted date forward. Whether it actually alerts is still up to the
+ * reserve-time gates and the dedupe above.
+ */
+export function isAlertable(
+  inserted: boolean,
+  previousPostedAt: Date | null,
+  postedAt: Date | null,
+): boolean {
+  if (inserted) return true;
+  return (
+    postedAt !== null &&
+    (previousPostedAt === null || postedAt > previousPostedAt)
+  );
+}
