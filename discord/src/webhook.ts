@@ -12,8 +12,14 @@ import {
 /** Discord allows roughly 5 posts per 2s per webhook; stay comfortably under. */
 const PACE_MS = 400;
 const MAX_ATTEMPTS = 4;
-/** A 429 asking for longer than this is not worth holding the Action open for. */
 const MAX_BACKOFF_MS = 15_000;
+/** 429s waited out per message, on top of MAX_ATTEMPTS. */
+const MAX_RATE_LIMIT_RETRIES = 3;
+/** Total 429 waiting per poster, so a run stays well inside the 5-minute loop. */
+const RATE_LIMIT_BUDGET_MS = 60_000;
+
+/** Discord kept rate limiting. Not the message's fault, so not a delivery attempt. */
+export class RateLimitedError extends Error {}
 
 export interface PostOptions {
   /**
@@ -40,7 +46,9 @@ export interface Poster {
   ): Promise<void>;
 }
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+type Sleep = (ms: number) => Promise<void>;
+
+const realSleep: Sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Prints instead of posting. Used by `--dry-run`. */
 export function createDryRunPoster(): Poster {
@@ -60,10 +68,11 @@ export function createDryRunPoster(): Poster {
   };
 }
 
-export function createPoster(): Poster {
+export function createPoster(sleep: Sleep = realSleep): Poster {
   // Pacing is per-webhook: two different channels don't share a bucket, and
   // making one wait on the other would be pure latency.
   const nextAllowedAt = new Map<string, number>();
+  let rateLimitBudgetMs = RATE_LIMIT_BUDGET_MS;
 
   async function pace(url: string): Promise<void> {
     const earliest = nextAllowedAt.get(url) ?? 0;
@@ -80,6 +89,7 @@ export function createPoster(): Poster {
       }
 
       let lastError = "";
+      let rateLimitRetries = 0;
       for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
         await pace(parsed.url);
 
@@ -117,8 +127,9 @@ export function createPoster(): Poster {
         if (res.status === 429) {
           // retry_after is seconds (fractional) in the body; the header is the
           // same value and is the only one present on a Cloudflare-level ban.
+          const json = res.headers.get("content-type")?.includes("json");
           const fromBody = Number(
-            (JSON.parse(body || "{}") as { retry_after?: number })
+            (json ? (JSON.parse(body) as { retry_after?: number }) : {})
               .retry_after ?? NaN,
           );
           const fromHeader = Number(res.headers.get("retry-after") ?? NaN);
@@ -127,11 +138,20 @@ export function createPoster(): Poster {
             : Number.isFinite(fromHeader)
               ? fromHeader
               : 1;
-          const waitMs = Math.min(seconds * 1000 + 250, MAX_BACKOFF_MS);
-          // Push the whole bucket out, not just this attempt, so the remaining
-          // chunks of this digest don't immediately earn another 429.
-          nextAllowedAt.set(parsed.url, Date.now() + waitMs);
-          lastError = `rate limited (retry_after ${seconds}s)`;
+          const waitMs = seconds * 1000 + 250;
+          if (
+            rateLimitRetries >= MAX_RATE_LIMIT_RETRIES ||
+            waitMs > MAX_BACKOFF_MS ||
+            waitMs > rateLimitBudgetMs
+          ) {
+            throw new RateLimitedError(
+              `rate limited (retry_after ${seconds}s) after ${rateLimitRetries} retries`,
+            );
+          }
+          rateLimitRetries++;
+          rateLimitBudgetMs -= waitMs;
+          await sleep(waitMs);
+          attempt--;
           continue;
         }
 

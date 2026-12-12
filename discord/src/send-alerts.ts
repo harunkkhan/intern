@@ -19,7 +19,12 @@ import {
   type DigestListing,
   type FailingRecipient,
 } from "./message.ts";
-import { createDryRunPoster, createPoster, type Poster } from "./webhook.ts";
+import {
+  RateLimitedError,
+  createDryRunPoster,
+  createPoster,
+  type Poster,
+} from "./webhook.ts";
 
 const { alertSubscribers, alertDeliveries, jobListings } = schema;
 
@@ -27,11 +32,11 @@ const { alertSubscribers, alertDeliveries, jobListings } = schema;
  * Postings drained per channel per run. Extras stay pending for next time.
  *
  * Overridable so a one-off backlog can go out in a single burst with a single
- * ping, instead of trickling out 40 at a time over seventeen hourly runs and
+ * ping, instead of trickling out 100 at a time over seventeen hourly runs and
  * notifying the channel on every one of them.
  */
 const MAX_DELIVERIES_PER_RUN = Number(
-  process.env.DISCORD_MAX_PER_RUN || "40",
+  process.env.DISCORD_MAX_PER_RUN || "100",
 );
 /** Matches the poller: a delivery that has failed this often stops retrying. */
 const MAX_ATTEMPTS = 3;
@@ -218,6 +223,10 @@ async function drain(
       });
     } catch (err) {
       const reason = err instanceof Error ? err.message : String(err);
+      if (err instanceof RateLimitedError) {
+        console.error(`  ${subscriber.label}: ${reason} — left for next run`);
+        break;
+      }
       if (!args.dryRun) {
         await db
           .update(alertDeliveries)
