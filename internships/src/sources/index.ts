@@ -109,18 +109,6 @@ export const BUILTIN_SOURCES = [
     listKey: "underclassmen-github",
   },
   {
-    // NSF's REU directory. Rendered rather than fetched (AWS WAF answers plain
-    // HTTP with an empty 202) and paginated 25 at a time, so it runs hourly
-    // rather than at the workflow's full cadence — 20 browser page loads is not
-    // something to repeat every ten minutes for a directory that changes yearly.
-    label: "NSF REU",
-    adapter: "scraped",
-    config: { company: "NSF REU" },
-    trustedInternOnly: true,
-    pollIntervalMinutes: 360,
-    listKey: "summer-reu",
-  },
-  {
     // Microsoft Research hires separately from Microsoft proper and publishes
     // nowhere else, so its research internships are missing entirely without
     // this. Unlike the feeds above it is a company board rather than a list, so

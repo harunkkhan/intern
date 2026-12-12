@@ -65,18 +65,16 @@ def scrape(company: dict, url: str | None = None, render: str | None = None) -> 
             rows = parse(fetch_rendered(page_url, company.get("wait_selector")), page_url)
         return rows
 
-    # Paginated listings, e.g. NSF's REU search: 492 sites at 25 per page. Stops
-    # early when a page adds nothing new, so the page count is an upper bound
-    # rather than a fixed cost.
+    # Paginated listings. Stops early when a page adds nothing new, so the page
+    # count is an upper bound rather than a fixed cost.
     pages = int(company.get("pages") or 1)
     page_param = company.get("page_param") or "page"
     rows: list[dict] = []
     seen: set[str] = set()
     for page in range(pages):
-        # Pace paginated rendering. NSF sits behind an AWS WAF that starts
-        # answering with empty pages when twenty browser loads arrive back to
-        # back, which reads downstream as "markup changed" rather than
-        # "rate limited".
+        # Pace paginated rendering. A site behind a WAF can start answering with
+        # empty pages when browser loads arrive back to back, which reads
+        # downstream as "markup changed" rather than "rate limited".
         if page:
             time.sleep(PAGE_DELAY_SECONDS)
         page_url = url

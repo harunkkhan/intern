@@ -38,13 +38,6 @@ export const ALERT_LISTS = [
     description:
       "Repos focused on freshman and sophomore programs. Nothing added yet.",
   },
-  {
-    key: "summer-reu",
-    name: "Summer REUs",
-    kind: "sources",
-    description:
-      "NSF Research Experiences for Undergraduates and similar programs. Nothing added yet.",
-  },
 ] as const;
 
 export type AlertListKey = (typeof ALERT_LISTS)[number]["key"];
