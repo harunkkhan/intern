@@ -172,7 +172,7 @@ export const jobSources = pgTable(
     enabled: boolean("enabled").notNull().default(true),
     // How often this source may be polled, in minutes. Most sources sit at the
     // workflow's 5-minute loop cadence; the expensive outliers declare their own
-    // (NSF REU at 360, Microsoft Research at 60). The default here is deliberately
+    // (e.g. Microsoft Research at 60). The default here is deliberately
     // slow rather than fast: a row created outside register-sources.ts has not been
     // reasoned about, and hourly is the safe thing to do to a stranger's website.
     pollIntervalMinutes: integer("poll_interval_minutes").notNull().default(60),

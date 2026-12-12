@@ -260,22 +260,6 @@ COMPANIES: list[Company] = [
       ats={"adapter": "dejobs",
            "config": {"origin": "saic.dejobs.org", "query": "intern"},
            "poll_interval_minutes": 60}),
-
-    # ---- Not a company: NSF's REU site directory -------------------------
-    # 492 research programs across 20 paginated pages, each row carrying a stable
-    # NSF award id. Sits behind an AWS WAF challenge that answers plain HTTP with
-    # a 202 and an empty body, so it must be rendered. Selectors are explicit
-    # because the award link is not the row's first anchor — the first one points
-    # at the host university's own site.
-    c("NSF REU", "nsf.gov",
-      careers_url="https://www.nsf.gov/funding/initiatives/reu/search",
-      needs_render=True,
-      pages=20,
-      selectors={
-          "item": "article.reu-search__teaser",
-          "title": "h3.reu-search-result__title",
-          "link": "a[href*='showAward']",
-      }),
 ]
 
 BY_NAME = {c["name"]: c for c in COMPANIES}
