@@ -317,7 +317,7 @@ export default function Dashboard({
                   Alerts
                 </h1>
                 <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">
-                  iMessage alerts for new internship and co-op postings
+                  iMessage and Discord alerts for new internship and co-op postings
                 </p>
               </header>
               <AlertsPanel data={alerts} />

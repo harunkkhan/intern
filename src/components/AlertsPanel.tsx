@@ -7,14 +7,17 @@ import type {
   AlertChannel,
   AlertsData,
   AlertScope,
-  ListSourceDTO,
+  SourceHealthDTO,
   SubscriberDTO,
   WatchedCompanyDTO,
 } from "@/lib/alerts";
 import { ALERT_LISTS } from "@/lib/alertLists";
 
+const TABS = ["Tracking", "Sources"] as const;
+
 export default function AlertsPanel({ data }: { data: AlertsData }) {
   const router = useRouter();
+  const [tab, setTab] = useState<(typeof TABS)[number]>("Tracking");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -55,29 +58,43 @@ export default function AlertsPanel({ data }: { data: AlertsData }) {
         </p>
       )}
 
-      <Subscribers data={data.subscribers} busy={busy} mutate={mutate} />
+      <div className="flex gap-1">
+        {TABS.map((t) => (
+          <button
+            key={t}
+            type="button"
+            onClick={() => setTab(t)}
+            className={`rounded-lg px-3 py-2 text-sm font-medium transition ${
+              tab === t
+                ? "bg-neutral-100 text-neutral-900 dark:bg-neutral-800 dark:text-neutral-100"
+                : "text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+            }`}
+          >
+            {t}
+          </button>
+        ))}
+      </div>
 
-      {ALERT_LISTS.map((list) =>
-        list.kind === "companies" ? (
-          <Watchlist
-            key={list.key}
-            title={list.name}
-            description={list.description}
-            data={data.companies.filter((c) => c.listKey === list.key)}
-            busy={busy}
-            mutate={mutate}
-          />
-        ) : (
-          <SourceList
-            key={list.key}
-            title={list.name}
-            description={list.description}
-            data={data.listSources.filter((s) => s.listKey === list.key)}
-          />
-        ),
+      {tab === "Tracking" ? (
+        <>
+          <Subscribers data={data.subscribers} busy={busy} mutate={mutate} />
+          {ALERT_LISTS.filter((list) => list.kind === "companies").map(
+            (list) => (
+              <Watchlist
+                key={list.key}
+                listKey={list.key}
+                title={list.name}
+                description={list.description}
+                data={data.companies.filter((c) => c.listKey === list.key)}
+                busy={busy}
+                mutate={mutate}
+              />
+            ),
+          )}
+        </>
+      ) : (
+        <Sources data={data.sources} />
       )}
-
-      <Sources data={data.sources} />
     </div>
   );
 }
@@ -356,12 +373,14 @@ function RoleIdInput({
 }
 
 function Watchlist({
+  listKey,
   title,
   description,
   data,
   busy,
   mutate,
 }: {
+  listKey: string;
   title: string;
   description: string;
   data: WatchedCompanyDTO[];
@@ -375,7 +394,7 @@ function Watchlist({
   async function add() {
     const ok = await mutate("/api/alerts/companies", {
       method: "POST",
-      body: JSON.stringify({ name, careersUrl }),
+      body: JSON.stringify({ name, careersUrl, listKey }),
     });
     if (ok) {
       setName("");
@@ -484,96 +503,68 @@ function Watchlist({
   );
 }
 
-/**
- * A list whose members are feeds rather than companies — the community repos.
- * Everything such a feed publishes belongs to the list, so there is nothing to
- * match by name.
- */
-function SourceList({
-  title,
-  description,
-  data,
-}: {
-  title: string;
-  description: string;
-  data: ListSourceDTO[];
-}) {
-  return (
-    <Card
-      title={`${title}${data.length ? ` · ${data.length}` : ""}`}
-      description={description}
-    >
-      {data.length === 0 ? (
-        <p className="text-xs text-neutral-500 dark:text-neutral-400">
-          Nothing here yet.
-        </p>
-      ) : (
-        <ul className="space-y-2">
-          {data.map((s) => (
-            <li key={s.id} className="flex flex-wrap items-baseline gap-x-2">
-              <span className="text-sm text-neutral-800 dark:text-neutral-200">
-                {s.label}
-              </span>
-              <span className="text-xs text-neutral-500 dark:text-neutral-400">
-                {s.listingCount} active ·{" "}
-                {s.lastPolledAt
-                  ? formatDistanceToNow(parseISO(s.lastPolledAt), {
-                      addSuffix: true,
-                    })
-                  : "never polled"}
-              </span>
-              {s.lastError && (
-                <span className="text-xs text-red-600 dark:text-red-400">
-                  · {s.lastError}
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-    </Card>
-  );
-}
+function Sources({ data }: { data: SourceHealthDTO[] }) {
+  const lists = ALERT_LISTS.filter((list) => list.kind === "sources");
+  const groups = [
+    ...lists.map((list) => ({
+      title: list.name,
+      description: list.description,
+      rows: data.filter((s) => s.listKey === list.key),
+    })),
+    {
+      title: "Company boards / other",
+      description:
+        "Careers pages added with a watched company, and any feed outside the lists above.",
+      rows: data.filter((s) => !lists.some((list) => list.key === s.listKey)),
+    },
+  ];
 
-function Sources({ data }: { data: AlertsData["sources"] }) {
   return (
-    <Card
-      title="Source health"
-      description="A scraper that quietly breaks looks the same as a quiet week, so failures are surfaced here."
-    >
-      {data.length === 0 ? (
-        <p className="text-xs text-neutral-500 dark:text-neutral-400">
-          No sources yet. The community feeds register themselves on the first
-          poll.
-        </p>
-      ) : (
-        <ul className="space-y-2">
-          {data.map((s) => (
-            <li key={s.id} className="flex flex-wrap items-baseline gap-x-2">
-              <span className="text-sm text-neutral-800 dark:text-neutral-200">
-                {s.label}
-              </span>
-              <span className="text-xs text-neutral-400 dark:text-neutral-500">
-                {s.adapter}
-              </span>
-              <span className="text-xs text-neutral-500 dark:text-neutral-400">
-                · {s.listingCount} active ·{" "}
-                {s.lastPolledAt
-                  ? formatDistanceToNow(parseISO(s.lastPolledAt), {
-                      addSuffix: true,
-                    })
-                  : "never polled"}
-              </span>
-              {s.lastError && (
-                <span className="text-xs text-red-600 dark:text-red-400">
-                  · {s.lastError}
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-    </Card>
+    <>
+      <p className="text-xs text-neutral-500 dark:text-neutral-400">
+        A scraper that quietly breaks looks the same as a quiet week, so failures
+        are surfaced here.
+      </p>
+      {groups.map((g) => (
+        <Card
+          key={g.title}
+          title={`${g.title}${g.rows.length ? ` · ${g.rows.length}` : ""}`}
+          description={g.description}
+        >
+          {g.rows.length === 0 ? (
+            <p className="text-xs text-neutral-500 dark:text-neutral-400">
+              Nothing here yet.
+            </p>
+          ) : (
+            <ul className="space-y-2">
+              {g.rows.map((s) => (
+                <li key={s.id} className="flex flex-wrap items-baseline gap-x-2">
+                  <span className="text-sm text-neutral-800 dark:text-neutral-200">
+                    {s.label}
+                  </span>
+                  <span className="text-xs text-neutral-400 dark:text-neutral-500">
+                    {s.adapter}
+                  </span>
+                  <span className="text-xs text-neutral-500 dark:text-neutral-400">
+                    · {s.listingCount} active ·{" "}
+                    {s.lastPolledAt
+                      ? formatDistanceToNow(parseISO(s.lastPolledAt), {
+                          addSuffix: true,
+                        })
+                      : "never polled"}
+                  </span>
+                  {s.lastError && (
+                    <span className="text-xs text-red-600 dark:text-red-400">
+                      · {s.lastError}
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      ))}
+    </>
   );
 }
 
