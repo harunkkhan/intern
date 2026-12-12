@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { jobSources, watchedCompanies } from "@/db/schema";
 import { detectSource } from "@/lib/alerts";
 import { normalizeCompany } from "@/lib/company";
+import { ALERT_LISTS, DEFAULT_COMPANY_LIST } from "@/lib/alertLists";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +18,17 @@ export async function POST(req: Request) {
   const name = typeof body.name === "string" ? body.name.trim() : "";
   const careersUrl =
     typeof body.careersUrl === "string" ? body.careersUrl.trim() : "";
+
+  const listKey = body.listKey ?? DEFAULT_COMPANY_LIST;
+  const list = ALERT_LISTS.find(
+    (l) => l.kind === "companies" && l.key === listKey,
+  );
+  if (!list) {
+    return NextResponse.json(
+      { error: "Unknown company list" },
+      { status: 400 },
+    );
+  }
 
   if (!name) {
     return NextResponse.json(
@@ -70,10 +82,21 @@ export async function POST(req: Request) {
 
   const [created] = await db
     .insert(watchedCompanies)
-    .values({ userId: user.id, name, normalizedName, sourceId })
+    .values({
+      userId: user.id,
+      name,
+      normalizedName,
+      sourceId,
+      listKey: list.key,
+    })
     .onConflictDoUpdate({
       target: [watchedCompanies.userId, watchedCompanies.normalizedName],
-      set: { name, sourceId, enabled: true },
+      set: {
+        name,
+        sourceId,
+        enabled: true,
+        ...(body.listKey !== undefined && { listKey: list.key }),
+      },
     })
     .returning();
 
