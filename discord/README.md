@@ -29,7 +29,7 @@ app, which is on Vercel and can therefore receive an HTTP request. It doesn't
 post anything itself — it starts a one-shot `poll.yml` run, and that run's
 `Post Discord alerts` step is this same sender. Anyone in the server can run it,
 the reply is public, and a manual run posts up to 200 postings per channel
-instead of the usual 40.
+instead of the usual 100.
 
 `/load` refuses to dispatch while a `poll.yml` run is alive and links that run
 instead. During the weekday window a 5h45m loop holds `concurrency:
@@ -153,7 +153,9 @@ The role must be **mentionable**, or the webhook needs **Mention @everyone,
 and the mention renders highlighted but silent, which looks like it worked.
 
 Rate limits are handled by pacing posts per webhook and honouring `retry_after`
-on a 429. A 401/403/404 is treated as permanent — the webhook was deleted or its
+on a 429, up to 3 retries per message and 60s of waiting per run. A message
+still rate limited after that is left pending without using up a delivery
+attempt. A 401/403/404 is treated as permanent — the webhook was deleted or its
 token rotated, and the error says to re-add it in the Alerts tab.
 
 ## Backfilling a new channel
@@ -207,7 +209,7 @@ are packed, so adding it can cost an extra message but can never overflow one.
 | --- | --- |
 | `DATABASE_URL` | Supabase pooler URL — same value the web app and poller use |
 | `DISCORD_MENTION_ROLE_ID` | _Optional._ Numeric role id a digest pings, for channels without their own role id. Unset = post silently |
-| `DISCORD_MAX_PER_RUN` | _Optional._ Postings drained per run. Default 40; `poll.yml` sets 200 on the manual-dispatch step, which is what `/load` starts |
+| `DISCORD_MAX_PER_RUN` | _Optional._ Postings drained per run. Default 100; `poll.yml` sets 200 on the manual-dispatch step, which is what `/load` starts |
 | `DISCORD_USERNAME` | _Optional._ Overrides the name the webhook posts under |
 | `DISCORD_AVATAR_URL` | _Optional._ Overrides the webhook's avatar |
 

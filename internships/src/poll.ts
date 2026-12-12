@@ -13,7 +13,7 @@
 
 import { and, asc, desc, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { closeDb, db, hasDatabase, schema } from "./db.ts";
-import { dropAlreadyDelivered } from "./deliveries.ts";
+import { dropAlreadyDelivered, isAlertable } from "./deliveries.ts";
 import { filterListing, termFloor, type FilterVerdict } from "./filter.ts";
 import { formatDigest, formatIntro, type DigestListing } from "./message.ts";
 import { dedupeKeyFor, normalizeCompany } from "./normalize.ts";
@@ -270,6 +270,7 @@ async function pollSource(
     }));
 
     const insertedIds: string[] = [];
+    const alertableIds: string[] = [];
     for (const chunk of chunks(rows, CHUNK)) {
       const returned = await db
         .insert(jobListings)
@@ -295,9 +296,23 @@ async function pollSource(
           },
         })
         // `xmax = 0` is true only for a genuinely inserted row, which is how a
-        // brand-new posting is told apart from one we already knew about.
-        .returning({ id: jobListings.id, inserted: sql<boolean>`(xmax = 0)` });
-      for (const row of returned) if (row.inserted) insertedIds.push(row.id);
+        // brand-new posting is told apart from one we already knew about. The
+        // subquery runs on the statement's snapshot, so it reads the row as it
+        // was before this upsert (null for a fresh insert).
+        .returning({
+          id: jobListings.id,
+          inserted: sql<boolean>`(xmax = 0)`,
+          postedAt: jobListings.postedAt,
+          previousPostedAt: sql<Date | null>`(select o.posted_at from ${jobListings} o where o.id = ${jobListings}.id)`.mapWith(
+            jobListings.postedAt,
+          ),
+        });
+      for (const row of returned) {
+        if (row.inserted) insertedIds.push(row.id);
+        if (isAlertable(row.inserted, row.previousPostedAt, row.postedAt)) {
+          alertableIds.push(row.id);
+        }
+      }
     }
     base.created = insertedIds.length;
 
@@ -329,7 +344,7 @@ async function pollSource(
     // First successful poll of a source records everything and alerts on
     // nothing. Without this, seeding SimplifyJobs would fire ~800 messages, and
     // adding a company with 800 open roles to the watchlist would do the same.
-    const notifiable = firstRun ? [] : insertedIds;
+    const notifiable = firstRun ? [] : alertableIds;
     if (firstRun) {
       console.log(
         `  ${source.label}: seeded ${insertedIds.length} listings (alerts suppressed on first poll)`,
@@ -385,7 +400,7 @@ async function recordRun(
 }
 
 /**
- * Creates 'pending' delivery rows for every (subscriber, new listing) pair the
+ * Creates 'pending' delivery rows for every (subscriber, alertable listing) pair the
  * subscriber's scope allows. `onConflictDoNothing` against the unique
  * (subscriber, dedupe_key) index is what collapses the same job arriving from
  * two different feeds into a single alert, backed by `dropAlreadyDelivered` for
@@ -677,7 +692,7 @@ async function main(): Promise<void> {
 
     const newIds = outcomes.flatMap((o) => o.notifiable);
     const reserved = await reserveDeliveries(newIds);
-    console.log(`${newIds.length} new listing(s), ${reserved} delivery(ies) queued`);
+    console.log(`${newIds.length} new or re-dated listing(s), ${reserved} delivery(ies) queued`);
 
     const notified = await sendPending(messenger, args);
     console.log(`done — ${notified} alert(s) delivered`);

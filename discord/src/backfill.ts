@@ -10,7 +10,7 @@
 //   --subscriber <label-or-id>   only that Discord channel (errors on no match)
 //   --since <N>h | <N>d          only listings first seen within the window
 //
-// Then drain it in one burst rather than 40 at a time:
+// Then drain it in one burst rather than 100 at a time:
 //
 //   DISCORD_MAX_PER_RUN=1000 bun src/send-alerts.ts
 //
