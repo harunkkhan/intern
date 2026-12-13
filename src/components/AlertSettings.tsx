@@ -1,107 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { formatDistanceToNow, parseISO } from "date-fns";
 import type {
   AlertChannel,
-  AlertsData,
   AlertScope,
   SourceHealthDTO,
   SubscriberDTO,
   WatchedCompanyDTO,
 } from "@/lib/alerts";
 import { ALERT_LISTS } from "@/lib/alertLists";
+import { Card } from "@/components/ui";
+import type { Mutate } from "@/components/useMutate";
 
-const TABS = ["Tracking", "Sources"] as const;
-
-export default function AlertsPanel({ data }: { data: AlertsData }) {
-  const router = useRouter();
-  const [tab, setTab] = useState<(typeof TABS)[number]>("Tracking");
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  // Every mutation funnels through here so error handling and the refresh are
-  // written once rather than in each handler.
-  async function mutate(
-    url: string,
-    init: RequestInit,
-  ): Promise<boolean> {
-    setBusy(true);
-    setError(null);
-    try {
-      const res = await fetch(url, {
-        headers: { "Content-Type": "application/json" },
-        ...init,
-      });
-      if (!res.ok) {
-        const body = (await res.json().catch(() => ({}))) as {
-          error?: string;
-        };
-        throw new Error(body.error ?? "Something went wrong");
-      }
-      router.refresh();
-      return true;
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong");
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div className="mt-6 space-y-5">
-      {error && (
-        <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
-          {error}
-        </p>
-      )}
-
-      <div className="flex gap-1">
-        {TABS.map((t) => (
-          <button
-            key={t}
-            type="button"
-            onClick={() => setTab(t)}
-            className={`rounded-lg px-3 py-2 text-sm font-medium transition ${
-              tab === t
-                ? "bg-neutral-100 text-neutral-900 dark:bg-neutral-800 dark:text-neutral-100"
-                : "text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
-            }`}
-          >
-            {t}
-          </button>
-        ))}
-      </div>
-
-      {tab === "Tracking" ? (
-        <>
-          <Subscribers data={data.subscribers} busy={busy} mutate={mutate} />
-          {ALERT_LISTS.filter((list) => list.kind === "companies").map(
-            (list) => (
-              <Watchlist
-                key={list.key}
-                listKey={list.key}
-                title={list.name}
-                description={list.description}
-                data={data.companies.filter((c) => c.listKey === list.key)}
-                busy={busy}
-                mutate={mutate}
-              />
-            ),
-          )}
-        </>
-      ) : (
-        <Sources data={data.sources} />
-      )}
-    </div>
-  );
-}
-
-type Mutate = (url: string, init: RequestInit) => Promise<boolean>;
-
-function Subscribers({
+export function Subscribers({
   data,
   busy,
   mutate,
@@ -372,7 +284,7 @@ function RoleIdInput({
   );
 }
 
-function Watchlist({
+export function Watchlist({
   listKey,
   title,
   description,
@@ -503,7 +415,7 @@ function Watchlist({
   );
 }
 
-function Sources({ data }: { data: SourceHealthDTO[] }) {
+export function Sources({ data }: { data: SourceHealthDTO[] }) {
   const lists = ALERT_LISTS.filter((list) => list.kind === "sources");
   const groups = [
     ...lists.map((list) => ({
@@ -565,27 +477,5 @@ function Sources({ data }: { data: SourceHealthDTO[] }) {
         </Card>
       ))}
     </>
-  );
-}
-
-function Card({
-  title,
-  description,
-  children,
-}: {
-  title: string;
-  description: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className="rounded-xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-neutral-900">
-      <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
-        {title}
-      </h2>
-      <p className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">
-        {description}
-      </p>
-      <div className="mt-4">{children}</div>
-    </section>
   );
 }

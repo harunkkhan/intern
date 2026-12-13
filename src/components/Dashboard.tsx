@@ -13,7 +13,6 @@ import SearchBar from "@/components/SearchBar";
 import Filters from "@/components/Filters";
 import Sidebar, { type View } from "@/components/Sidebar";
 import SettingsPanel from "@/components/SettingsPanel";
-import AlertsPanel from "@/components/AlertsPanel";
 import PostingsPanel from "@/components/PostingsPanel";
 import AnalyticsPanel from "@/components/AnalyticsPanel";
 import { effectiveTerm } from "@/lib/analytics";
@@ -301,26 +300,15 @@ export default function Dashboard({
                   Settings
                 </h1>
                 <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">
-                  Appearance and inbox sync
+                  Appearance, sync, alert recipients, watchlists and sources
                 </p>
               </header>
               <SettingsPanel
                 syncing={syncing}
                 onSync={handleSync}
                 syncStatus={syncStatus}
+                alerts={alerts}
               />
-            </>
-          ) : view === "alerts" ? (
-            <>
-              <header>
-                <h1 className="text-2xl font-semibold tracking-tight text-neutral-900 dark:text-neutral-100">
-                  Alerts
-                </h1>
-                <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">
-                  iMessage and Discord alerts for new internship and co-op postings
-                </p>
-              </header>
-              <AlertsPanel data={alerts} />
             </>
           ) : view === "postings" ? (
             <>

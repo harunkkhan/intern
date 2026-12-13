@@ -8,7 +8,6 @@ export type View =
   | "dashboard"
   | "analytics"
   | "postings"
-  | "alerts"
   | "settings";
 
 export default function Sidebar({
@@ -152,13 +151,6 @@ function Nav({
         icon={<PostingsIcon />}
       />
       <NavItem
-        label="Alerts"
-        active={view === "alerts"}
-        collapsed={collapsed}
-        onClick={() => onNavigate("alerts")}
-        icon={<BellIcon />}
-      />
-      <NavItem
         label="Settings"
         active={view === "settings"}
         collapsed={collapsed}
@@ -262,15 +254,6 @@ function PostingsIcon() {
       <path d="M15 22H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h11l5 5v5" />
       <path d="M15 2v5h5" />
       <path d="M8 12h5M8 16h3" />
-    </svg>
-  );
-}
-
-function BellIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
-      <path d="M10.268 21a2 2 0 0 0 3.464 0" />
-      <path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" />
     </svg>
   );
 }
