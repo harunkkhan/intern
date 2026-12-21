@@ -6,8 +6,27 @@ export const JOBS_COOKIE = "jobs_access";
 export const NO_STORE = { "Cache-Control": "no-store" };
 
 export const AGENT_INSTRUCTIONS = [
-  "Before applying to a posting, check how many applications the person has already submitted to that company. If it is 2 or more, ask the person whether to apply to this posting, and apply only if they say yes.",
-  "If a posting lists more than one location, ask the person which location to apply to, offering exactly the locations listed for that posting.",
+  {
+    heading: "Before the first application",
+    rules: [
+      "Ask the person each question below once and store the answers in memory. Reuse them for every later application. Ask again only if an answer is missing or the person changes it.",
+      "Login: how to handle application portals that require an account (e.g. Workday, Greenhouse): create a new account, sign in with Google or LinkedIn, or stop and let the person log in. Remember the chosen method. Never store passwords or other credentials in memory; if a password is needed, ask the person to enter it.",
+      "Work authorization: whether they are authorized to work in the US, and whether they need visa sponsorship now or in the future.",
+      "Location preferences: acceptable cities or regions, remote, hybrid or onsite, and willingness to relocate.",
+      "School: school, degree, major, expected graduation date and GPA.",
+      "Standard form answers: which resume and cover letter (if any) to use, EEO and demographic answers (or decline to answer), how they heard about the company, and start date availability.",
+      "Submission: whether to show them each completed application for confirmation before submitting, or to submit it directly once complete.",
+    ],
+  },
+  {
+    heading: "For each posting",
+    rules: [
+      "Before applying, check how many applications the person has already submitted to that company. If it is 2 or more, ask the person whether to apply to this posting, and apply only if they say yes.",
+      "If a posting lists more than one location, ask the person which location to apply to, offering exactly the locations listed for that posting. Suggest one based on their location preferences, but still ask.",
+      "If the application asks something you cannot answer from memory, ask the person instead of guessing. Store the answer in memory if it is likely to come up again.",
+      "Follow the person's submission preference: if they want to confirm first, do not submit until they do.",
+    ],
+  },
 ];
 
 function passcode(): string {
