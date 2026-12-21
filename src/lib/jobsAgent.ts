@@ -5,6 +5,11 @@ import type { NextRequest } from "next/server";
 export const JOBS_COOKIE = "jobs_access";
 export const NO_STORE = { "Cache-Control": "no-store" };
 
+export const AGENT_INSTRUCTIONS = [
+  "Before applying to a posting, check how many applications the person has already submitted to that company. If it is 2 or more, ask the person whether to apply to this posting, and apply only if they say yes.",
+  "If a posting lists more than one location, ask the person which location to apply to, offering exactly the locations listed for that posting.",
+];
+
 function passcode(): string {
   const value = process.env.JOBS_PASSCODE;
   if (!value) throw new Error("JOBS_PASSCODE is not set");

@@ -1,6 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getPostingsData } from "@/lib/alerts";
-import { hasAccess, NO_STORE, parseListQuery } from "@/lib/jobsAgent";
+import {
+  AGENT_INSTRUCTIONS,
+  hasAccess,
+  NO_STORE,
+  parseListQuery,
+} from "@/lib/jobsAgent";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +22,7 @@ export async function GET(req: NextRequest) {
 
   return NextResponse.json(
     {
+      instructions: AGENT_INSTRUCTIONS,
       page,
       pageSize: data.pageSize,
       total: data.total,

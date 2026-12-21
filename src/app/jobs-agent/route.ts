@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import { getPostingsData, type AlertListingDTO } from "@/lib/alerts";
 import { DEFAULT_POSTINGS_PAGE_SIZE } from "@/lib/postings";
 import {
+  AGENT_INSTRUCTIONS,
   hasAccess,
   NO_STORE,
   parseListQuery,
@@ -18,7 +19,7 @@ function line(p: AlertListingDTO): string {
   return [
     `- **${escapeMarkdown(p.company)}**: [${escapeMarkdown(p.title)}](${p.url.replace(/\s/g, encodeURIComponent)})`,
     p.term,
-    p.locations?.slice(0, 2).join(" · "),
+    p.locations?.join(" · "),
   ]
     .filter(Boolean)
     .join(" — ");
@@ -44,6 +45,10 @@ export async function GET(req: NextRequest) {
 
   const out = [
     "# Internship postings",
+    "",
+    "## Instructions for AI agents",
+    "",
+    ...AGENT_INSTRUCTIONS.map((text) => `- ${text}`),
     "",
     "Opened in the last 7 days, newest first. JSON version: /postings.json (same `q`, `page` and `pageSize` parameters).",
     "",
