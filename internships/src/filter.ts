@@ -40,6 +40,20 @@ const STUDENT_TOKEN =
 const DISQUALIFYING =
   /\b(senior|staff|principal|director|manager|managers|lead|head|recruit\w*|mentor|new\s+grads?|new\s+graduates?|graduate\s+programs?|graduate\s+programmes?|apprentice\w*|residenc(?:y|ies)|residents?|high\s+school)\b/i;
 
+// CS roles only. Category is unreliable ("Hardware" carries software roles), so
+// this reads the title: a hardware/electrical/mechanical role is dropped unless
+// the title also names software work. Design verification is always hardware.
+const NON_CS_ROLE =
+  /\b(electrical|electronics?|hardware|asic|fpga|ic\s+design|digital\s+ic|analog|mixed[\s-]signal|silicon|rf|power\s+(?:design|electronics)|photonics?|optical|optics|pcb|circuits?|semiconductors?|dram|ate|validation|test\s+engineer\w*|packaging|characterization|mechanical|manufacturing|flight\s+test|(?<!site\s)reliability|controls|servo|trx)\b/i;
+const SOFTWARE_ROLE =
+  /\b(software|firmware|developer|programmer|data|machine\s+learning|ml|ai|security|full[\s-]?stack|front[\s-]?end|back[\s-]?end|web|cloud|devops|linux|sw|swe|computer\s+science)\b/i;
+const DESIGN_VERIFICATION = /\bdesign\s+verification\b/i;
+
+export function nonCsRole(title: string): boolean {
+  if (DESIGN_VERIFICATION.test(title)) return true;
+  return NON_CS_ROLE.test(title) && !SOFTWARE_ROLE.test(title);
+}
+
 // Undergraduate focus: a role open only to graduate students is dropped, but one
 // that also admits undergrads ("BS/MS", "Bachelor's or Master's") is kept.
 // Acronyms are matched case-sensitively so "ms"/"ba" inside prose don't count.
@@ -153,6 +167,7 @@ export type FilterVerdict =
       reason:
         | "no-intern-token"
         | "disqualifying-title"
+        | "non-cs-role"
         | "graduate-only"
         | "term"
         | "location";
@@ -166,6 +181,9 @@ export function filterListing(
 
   if (DISQUALIFYING.test(title)) {
     return { keep: false, reason: "disqualifying-title" };
+  }
+  if (nonCsRole(title)) {
+    return { keep: false, reason: "non-cs-role" };
   }
   if (graduateOnly(title, listing.degrees)) {
     return { keep: false, reason: "graduate-only" };

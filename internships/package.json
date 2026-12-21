@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit",
     "test": "bun test",
     "cancel-non-us": "bun src/cancel-non-us-deliveries.ts",
+    "deactivate-non-cs": "bun src/deactivate-non-cs-listings.ts",
     "start": "bun src/index.ts",
     "dev": "bun --watch src/index.ts"
   },
