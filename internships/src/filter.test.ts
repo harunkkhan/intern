@@ -172,3 +172,78 @@ describe("graduateOnly", () => {
     expect(filterListing({ ...listing, degrees: ["Bachelor's", "Master's"] }, options)).toEqual(KEEP);
   });
 });
+
+describe("filterListing CS role rule", () => {
+  const NON_CS: FilterVerdict = { keep: false, reason: "non-cs-role" };
+
+  test("keeps software roles, including hardware-adjacent ones", () => {
+    for (const title of [
+      "Software Engineer Intern",
+      "Embedded Software Engineer Intern - Silicon Development",
+      "Embedded Software Engineering Intern",
+      "Firmware Engineer Intern",
+      "SSD Firmware Intern",
+      "Software Engineering Intern - FPGA",
+      "Software Engineer Co-op - Hardware Test",
+      "Content Integration Engineer Intern - Vehicle Firmware",
+      "Software Verification Engineering Intern",
+      "Systems Integration Engineer Intern",
+      "MCU Software Security Intern",
+      "Student Intern - Software & Hardware Engineer",
+      "Robotics Engineer Intern",
+      "Camera Systems Engineering Intern",
+      "Manufacturing Software Engineering Intern",
+      "Site Reliability Engineering Intern",
+      "Infotainment SW Validation Automation Intern",
+      "Linux Automation Intern, Linux Integration and Test Engineer",
+    ]) {
+      expect(verdict(title, null)).toEqual(KEEP);
+    }
+  });
+
+  test("judges the title, not the company", () => {
+    const listing: RawListing = {
+      externalId: "1",
+      company: "Monolithic Power Systems",
+      title: "iOS Engineering Intern",
+      url: "https://example.com/1",
+      locations: null,
+      term: "Summer 2027",
+      sponsorship: null,
+      category: "Hardware",
+      postedAt: null,
+    };
+    expect(filterListing(listing, options)).toEqual(KEEP);
+  });
+
+  test("drops non-CS engineering roles", () => {
+    for (const title of [
+      "Silicon Design Engineer Intern",
+      "Digital IC Design Intern",
+      "High-Frequency ASIC Design Intern",
+      "FPGA Engineer Intern",
+      "Electrical Engineer (Power Design) Intern",
+      "Electrical Hardware Engineering Intern, Digital",
+      "Hardware Electronics Engineer Intern",
+      "R&D Hardware Engineering Intern",
+      "ATE Test Engineer Intern – DRAM",
+      "Test Engineer Intern - Electrical Test",
+      "Validation Intern",
+      "Photonic Test Co-op",
+      "Optical Engineer Co-op",
+      "Servo Engineer Intern",
+      "Product Design Mechanical Engineer Intern",
+      "Controls Support Engineer Intern",
+      "Flight Test Engineering Intern",
+      "Reliability Engineering Intern",
+      "Design Verification Intern",
+      "ASIC Design Verification Engineer Intern",
+    ]) {
+      expect(verdict(title, null)).toEqual(NON_CS);
+    }
+  });
+
+  test("design verification is dropped even with a software signal", () => {
+    expect(verdict("Design Verification Intern - Software", null)).toEqual(NON_CS);
+  });
+});
